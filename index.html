@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cortes · Panel de reportes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel">
+// data.jsx — datos semilla, gerencias, helpers
+// Expone globales: GERENCIAS, TIPOS, CANALES, COLORS, SEED_REPORTS, fmtTime, parseTime, minDiff
+
+const GERENCIAS = [
+  { id: 'lima-centro', name: 'Lima Centro', color: '#4f8edc' },
+  { id: 'lima-este',   name: 'Lima Este',   color: '#e09e3a' },
+  { id: 'lima-oeste',  name: 'Lima Oeste',  color: '#6c8a5d' },
+  { id: 'lima-norte',  name: 'Lima Norte',  color: '#c25450' },
+  { id: 'lima-sur',    name: 'Lima Sur',    color: '#8666c9' },
+  { id: 'nch',         name: 'NCH',         color: '#2f8b8a' },
+  { id: 'mayoristas',  name: 'Mayoristas',  color: '#b8527b' },
+  { id: 'on',          name: 'ON',          color: '#4a6b8a' },
+  { id: 'campeones',   name: 'Campeones',   color: '#c79231' },
+];
+
+const TIPOS = [
+  { id: 'corte',     label: 'Corte',     short: 'CORTE' },
+  { id: 'acumulado', label: 'Acumulado', short: 'ACUM' },
+  { id: 'cierre',    label: 'Cierre',    short: 'CIERRE' },
+  { id: 'adhoc',     label: 'Ad-hoc',    short: 'AD-HOC' },
+];
+
+const CANALES = [
+  { id: 'whatsapp', label: 'WhatsApp', icon: 'WA' },
+  { id: 'email',    label: 'Correo',   icon: '✉' },
+  { id: 'both',     label: 'Ambos',    icon: 'WA+✉' },
+];
+
+// Etiquetas de color del reporte (banderitas)
+const COLORS = [
+  { id: 'blue',   hex: '#3d7ed1', name: 'Azul' },
+  { id: 'amber',  hex: '#d99a2b', name: 'Ámbar' },
+  { id: 'green',  hex: '#3f9764', name: 'Verde' },
+  { id: 'red',    hex: '#cc4d4a', name: 'Rojo' },
+  { id: 'violet', hex: '#7e5fc7', name: 'Violeta' },
+  { id: 'teal',   hex: '#2f8b8a', name: 'Teal' },
+  { id: 'slate',  hex: '#6b7280', name: 'Pizarra' },
+];
+
+const SEED_REPORTS = [
+  {
+    id: 'r1', name: 'Corte apertura', type: 'corte', time: '08:00',
+    gerencias: ['lima-centro', 'lima-este', 'lima-oeste', 'lima-norte', 'lima-sur'],
+    channel: 'whatsapp', color: 'blue',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r2', name: 'Acumulado AM mayoristas', type: 'acumulado', time: '10:30',
+    gerencias: ['mayoristas', 'nch'],
+    channel: 'email', color: 'amber',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r3', name: 'Acumulado mediodía', type: 'acumulado', time: '12:00',
+    gerencias: ['lima-centro', 'lima-este', 'lima-oeste', 'lima-norte', 'lima-sur'],
+    channel: 'whatsapp', color: 'amber',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r4', name: 'Corte tarde Lima sur/centro', type: 'corte', time: '14:00',
+    gerencias: ['lima-centro', 'lima-sur'],
+    channel: 'whatsapp', color: 'blue',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r5', name: 'Acumulado tarde ON / Campeones', type: 'acumulado', time: '16:30',
+    gerencias: ['on', 'campeones'],
+    channel: 'email', color: 'amber',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r6', name: 'Corte vespertino', type: 'corte', time: '18:00',
+    gerencias: ['lima-centro', 'lima-este', 'lima-oeste', 'lima-norte', 'lima-sur'],
+    channel: 'whatsapp', color: 'blue',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r7', name: 'Cierre del día — operaciones', type: 'cierre', time: '20:00',
+    gerencias: ['lima-centro', 'lima-este', 'lima-oeste', 'lima-norte', 'lima-sur', 'nch', 'mayoristas', 'on', 'campeones'],
+    channel: 'both', color: 'green',
+    done: false, doneAt: null,
+  },
+  {
+    id: 'r8', name: 'Cierre consolidado mayoristas', type: 'cierre', time: '21:30',
+    gerencias: ['mayoristas', 'nch'],
+    channel: 'email', color: 'green',
+    done: false, doneAt: null,
+  },
+];
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+function parseTime(hhmm) {
+  if (!hhmm) return 0;
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+function fmtTime(hhmm) { return hhmm; }
+function nowMinutes(d = new Date()) { return d.getHours() * 60 + d.getMinutes(); }
+function minToHHMM(min) {
+  min = ((min % 1440) + 1440) % 1440;
+  const h = Math.floor(min / 60), m = min % 60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+function minDiff(target, now) { return parseTime(target) - now; }
+function relTime(mins) {
+  if (mins === 0) return 'ahora';
+  const abs = Math.abs(mins);
+  let s;
+  if (abs < 60) s = `${abs} min`;
+  else if (abs < 1440) {
+    const h = Math.floor(abs / 60), m = abs % 60;
+    s = m ? `${h}h ${m}min` : `${h}h`;
+  } else s = `${Math.floor(abs/1440)}d`;
+  return mins > 0 ? `en ${s}` : `hace ${s}`;
+}
+function getGerencia(id) { return GERENCIAS.find(g => g.id === id); }
+function getTipo(id) { return TIPOS.find(t => t.id === id); }
+function getCanal(id) { return CANALES.find(c => c.id === id); }
+function getColor(id) { return COLORS.find(c => c.id === id) || COLORS[0]; }
+
+Object.assign(window, {
+  GERENCIAS, TIPOS, CANALES, COLORS, SEED_REPORTS,
+  parseTime, fmtTime, nowMinutes, minToHHMM, minDiff, relTime,
+  getGerencia, getTipo, getCanal, getColor,
+});
+
+</script>
+<script type="text/babel">
+// app.jsx — Cortes panel
+// Renders the kanban board, editor drawer, and alert system.
+
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "theme": "light",
+  "density": "compact",
+  "style": "etiquetado",
+  "soundOn": true,
+  "soundType": "ding",
+  "soundVolume": 100,
+  "browserNotif": true,
+  "simulatedTime": -1,
+  "alertWindow": 5,
+  "alertRepeatMin": 5,
+  "alertRepeats": 1
+}/*EDITMODE-END*/;
+
+const SOUND_TYPES = ['pulso', 'campana', 'ding', 'alarma', 'suave'];
+
+const LS_KEY = 'cortes.reports.v1';
+const LS_DONE_DATE = 'cortes.doneDate.v1';
+const LS_TWEAKS = 'cortes.tweaks.v1';
+
+// ─── App ─────────────────────────────────────────────────────────────────
+function App() {
+  const initialTweaks = useMemo(() => {
+    try {
+      const raw = localStorage.getItem(LS_TWEAKS);
+      if (raw) return { ...TWEAK_DEFAULTS, ...JSON.parse(raw) };
+    } catch (e) {}
+    return TWEAK_DEFAULTS;
+  }, []);
+  const [t, setTweak] = useTweaks(initialTweaks);
+
+  useEffect(() => {
+    try { localStorage.setItem(LS_TWEAKS, JSON.stringify(t)); } catch (e) {}
+  }, [t]);
+
+  // Reports state (persisted).
+  const [reports, setReports] = useState(() => {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return SEED_REPORTS;
+  });
+
+  // Daily reset: if "done" stored is from a different date, clear done flags.
+  useEffect(() => {
+    const today = new Date().toISOString().slice(0,10);
+    const saved = localStorage.getItem(LS_DONE_DATE);
+    if (saved !== today) {
+      setReports(rs => rs.map(r => ({ ...r, done: false, doneAt: null })));
+      localStorage.setItem(LS_DONE_DATE, today);
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(LS_KEY, JSON.stringify(reports));
+  }, [reports]);
+
+  // Live clock.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setTick(x => x + 1), 1000);
+    return () => clearInterval(id);
+  }, []);
+  // ignore the value, used for re-render
+
+  const nowReal = new Date();
+  const nowMin = t.simulatedTime >= 0 ? t.simulatedTime : nowMinutes(nowReal);
+  const isSimulated = t.simulatedTime >= 0;
+
+  // Theme application.
+  useEffect(() => {
+    document.body.dataset.theme = t.theme;
+    document.body.dataset.density = t.density;
+    document.body.dataset.style = t.style;
+  }, [t.theme, t.density, t.style]);
+
+  // Browser notification permission.
+  useEffect(() => {
+    if (t.browserNotif && 'Notification' in window && Notification.permission === 'default') {
+      // Don't auto-prompt; let user click "Activar alertas" if needed.
+    }
+  }, [t.browserNotif]);
+
+  // ── Alert system ───────────────────────────────────────────────────────
+  const lastAlertRef = useRef({}); // reportId → { kind, minute }
+  const audioCtxRef = useRef(null);
+  const playSound = useCallback((type, volumeOverride) => {
+    try {
+      let ctx = audioCtxRef.current;
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        audioCtxRef.current = ctx;
+      }
+      if (ctx.state === 'suspended') ctx.resume();
+      const now = ctx.currentTime;
+      const vol = (volumeOverride != null ? volumeOverride : t.soundVolume) / 100;
+      const playTone = (freq, start, dur=0.12, wave='sine', peak=0.22) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        osc.type = wave;
+        gain.gain.value = 0;
+        gain.gain.linearRampToValueAtTime(peak * vol, now + start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + start + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + start); osc.stop(now + start + dur + 0.05);
+      };
+      const presets = {
+        pulso:   () => { playTone(880, 0, 0.14); playTone(660, 0.14, 0.16); },
+        campana: () => { playTone(1568, 0, 0.5, 'sine', 0.18); playTone(2093, 0, 0.35, 'sine', 0.10); playTone(1175, 0.05, 0.4, 'sine', 0.08); },
+        ding:    () => { playTone(1318, 0, 0.5, 'triangle', 0.2); playTone(1976, 0, 0.3, 'sine', 0.08); },
+        alarma:  () => { playTone(880, 0, 0.18, 'square', 0.18); playTone(880, 0.22, 0.18, 'square', 0.18); playTone(880, 0.44, 0.18, 'square', 0.18); },
+        suave:   () => { playTone(523, 0, 0.4, 'sine', 0.18); playTone(659, 0.18, 0.5, 'sine', 0.14); },
+      };
+      (presets[type] || presets.pulso)();
+    } catch (e) {}
+  }, [t.soundVolume]);
+
+  const beep = useCallback(() => {
+    if (!t.soundOn) return;
+    const reps = Math.max(1, Math.min(20, Number(t.alertRepeats) || 1));
+    for (let i = 0; i < reps; i++) {
+      setTimeout(() => playSound(t.soundType), i * 700);
+    }
+  }, [t.soundOn, t.soundType, t.alertRepeats, playSound]);
+
+  const fireNotif = useCallback((title, body) => {
+    if (!t.browserNotif) return;
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    try {
+      new Notification(title, { body, icon: undefined, tag: 'cortes-' + title });
+    } catch (e) {}
+  }, [t.browserNotif]);
+
+  // Title pulse for overdue.
+  const titleRef = useRef(document.title);
+  useEffect(() => {
+    titleRef.current = 'Cortes · Panel';
+    document.title = titleRef.current;
+  }, []);
+
+  // Compute statuses.
+  const enriched = useMemo(() => reports.map(r => {
+    const tMin = parseTime(r.time);
+    const delta = tMin - nowMin;
+    let status = 'upcoming';
+    if (r.done) status = 'done';
+    else if (delta < 0) status = 'overdue';
+    else if (delta <= t.alertWindow) status = 'imminent';
+    return { ...r, _tMin: tMin, _delta: delta, _status: status };
+  }), [reports, nowMin, t.alertWindow]);
+
+  const overdueList = enriched.filter(r => r._status === 'overdue');
+  const imminentList = enriched.filter(r => r._status === 'imminent');
+  const upcomingList = enriched.filter(r => r._status === 'upcoming');
+  const doneList = enriched.filter(r => r._status === 'done');
+
+  // Fire alerts: each minute, check who needs alerting.
+  useEffect(() => {
+    if (!enriched.length) return;
+    const minuteBucket = nowMin; // changes every minute
+    enriched.forEach(r => {
+      if (r.done) return;
+      const last = lastAlertRef.current[r.id] || { kind: null, minute: -999 };
+      // Reminder 5 min before
+      if (r._delta === t.alertWindow && (last.kind !== 'reminder' || last.minute !== minuteBucket)) {
+        beep();
+        fireNotif('Recordatorio: ' + r.name, `Vence en ${t.alertWindow} min · ${r.time}`);
+        lastAlertRef.current[r.id] = { kind: 'reminder', minute: minuteBucket };
+      }
+      // Overdue: re-fire every t.alertRepeatMin minutes
+      if (r._delta < 0) {
+        const overdueBy = Math.abs(r._delta);
+        const repeatMin = Math.max(1, Number(t.alertRepeatMin) || 5);
+        const isPeriodic = overdueBy % repeatMin === 0;
+        if (isPeriodic && last.minute !== minuteBucket) {
+          beep();
+          fireNotif('Reporte pendiente: ' + r.name, `Vencido hace ${overdueBy} min`);
+          lastAlertRef.current[r.id] = { kind: 'overdue', minute: minuteBucket };
+        }
+      }
+    });
+  }, [nowMin, enriched, beep, fireNotif, t.alertWindow, t.alertRepeatMin]);
+
+  // Title flash when there are overdue items.
+  useEffect(() => {
+    if (overdueList.length === 0) {
+      document.title = 'Cortes · Panel';
+      return;
+    }
+    let on = false;
+    const id = setInterval(() => {
+      on = !on;
+      document.title = on
+        ? `(!) ${overdueList.length} pendiente${overdueList.length>1?'s':''}`
+        : 'Cortes · Panel';
+    }, 1000);
+    return () => { clearInterval(id); document.title = 'Cortes · Panel'; };
+  }, [overdueList.length]);
+
+  // ── Editor state ──────────────────────────────────────────────────────
+  const [editingId, setEditingId] = useState(null);
+  const [creating, setCreating] = useState(false);
+
+  const editingReport = editingId ? reports.find(r => r.id === editingId) : null;
+
+  const toggleDone = (id) => {
+    setReports(rs => rs.map(r => {
+      if (r.id !== id) return r;
+      if (r.done) return { ...r, done: false, doneAt: null };
+      return { ...r, done: true, doneAt: new Date().toISOString() };
+    }));
+  };
+
+  const markAllDone = () => {
+    if (!confirm('¿Marcar todos los reportes pendientes como enviados?')) return;
+    setReports(rs => rs.map(r => r.done ? r : { ...r, done: true, doneAt: new Date().toISOString() }));
+  };
+
+  const resetDay = () => {
+    const anyDone = reports.some(r => r.done);
+    if (anyDone && !confirm('¿Reiniciar el día? Se desmarcarán todos los reportes para volver a usarlos.')) return;
+    setReports(rs => rs.map(r => ({ ...r, done: false, doneAt: null })));
+    lastAlertRef.current = {};
+    localStorage.setItem(LS_DONE_DATE, new Date().toISOString().slice(0,10));
+  };
+
+  const saveReport = (payload) => {
+    if (payload.id) {
+      setReports(rs => rs.map(r => r.id === payload.id ? { ...r, ...payload } : r));
+    } else {
+      const id = 'r_' + Date.now().toString(36);
+      setReports(rs => [...rs, { ...payload, id, done: false, doneAt: null }]);
+    }
+    setEditingId(null);
+    setCreating(false);
+  };
+  const deleteReport = (id) => {
+    if (!confirm('¿Eliminar este reporte?')) return;
+    setReports(rs => rs.filter(r => r.id !== id));
+    setEditingId(null);
+  };
+
+  // Request notification permission on first user gesture if enabled.
+  const requestNotifPerm = () => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  };
+
+  // Keyboard: N for new
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.matches('input, textarea')) return;
+      if (e.key === 'n' || e.key === 'N') { setCreating(true); }
+      if (e.key === 'Escape') { setEditingId(null); setCreating(false); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const total = reports.length;
+  const doneCount = doneList.length;
+  const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+  const pendingSorted = [...overdueList, ...imminentList, ...upcomingList]
+    .sort((a, b) => {
+      // overdue first, then by time
+      if (a._status === 'overdue' && b._status !== 'overdue') return -1;
+      if (b._status === 'overdue' && a._status !== 'overdue') return 1;
+      return a._tMin - b._tMin;
+    });
+
+  const doneSorted = [...doneList].sort((a,b) => parseTime(a.time) - parseTime(b.time));
+
+  return (
+    <div className="app">
+      <Header
+        clock={isSimulated ? minToHHMM(nowMin) : nowReal.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false })}
+        date={nowReal.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })}
+        isSimulated={isSimulated}
+        onNew={() => { setCreating(true); requestNotifPerm(); }}
+        onAllDone={markAllDone}
+        onResetDay={resetDay}
+        notifPerm={typeof Notification !== 'undefined' ? Notification.permission : 'denied'}
+        onRequestPerm={requestNotifPerm}
+        onSettings={() => window.postMessage({ type: '__activate_edit_mode' }, '*')}
+      />
+
+      <Stats
+        total={total} done={doneCount} pct={pct}
+        overdue={overdueList.length} imminent={imminentList.length}
+      />
+
+      {overdueList.length > 0 && (
+        <div className="banner">
+          <span className="dot"></span>
+          <div>
+            <b>{overdueList.length} reporte{overdueList.length>1?'s':''} vencido{overdueList.length>1?'s':''}</b>{' '}
+            <small>· revisa y marca como enviado</small>
+          </div>
+          <div className="banner-spacer"></div>
+          {('Notification' in window) && Notification.permission !== 'granted' && (
+            <button className="btn" onClick={requestNotifPerm}>Activar notificaciones</button>
+          )}
+        </div>
+      )}
+
+      <div className="board">
+        <Column
+          title="Pendientes"
+          count={pendingSorted.length}
+          countTone={overdueList.length > 0 ? 'danger' : ''}
+        >
+          {pendingSorted.length === 0 && <div className="empty">Sin pendientes · todo al día</div>}
+
+          {overdueList.length > 0 && (
+            <div className="section-lbl"><span className="pulse"></span>Vencidos · acción inmediata</div>
+          )}
+          {overdueList.sort((a,b)=>a._tMin-b._tMin).map(r => (
+            <ReportCard key={r.id} r={r} onCheck={() => toggleDone(r.id)} onClick={() => setEditingId(r.id)} now={nowMin} />
+          ))}
+
+          {imminentList.length > 0 && (
+            <div className="section-lbl muted"><span className="pulse"></span>Próximos {t.alertWindow} min</div>
+          )}
+          {imminentList.sort((a,b)=>a._tMin-b._tMin).map(r => (
+            <ReportCard key={r.id} r={r} onCheck={() => toggleDone(r.id)} onClick={() => setEditingId(r.id)} now={nowMin} />
+          ))}
+
+          {upcomingList.length > 0 && (overdueList.length > 0 || imminentList.length > 0) && (
+            <div className="section-lbl muted">Más tarde</div>
+          )}
+          {upcomingList.sort((a,b)=>a._tMin-b._tMin).map(r => (
+            <ReportCard key={r.id} r={r} onCheck={() => toggleDone(r.id)} onClick={() => setEditingId(r.id)} now={nowMin} />
+          ))}
+        </Column>
+
+        <Column title="Enviados ✓" count={doneSorted.length} countTone="" >
+          {doneSorted.length === 0 && <div className="empty">Aún no envías ningún reporte hoy</div>}
+          {doneSorted.map(r => (
+            <ReportCard key={r.id} r={r} onCheck={() => toggleDone(r.id)} onClick={() => setEditingId(r.id)} now={nowMin} />
+          ))}
+        </Column>
+      </div>
+
+      {(editingReport || creating) && (
+        <>
+          <div className="scrim" onClick={() => { setEditingId(null); setCreating(false); }}></div>
+          <ReportEditor
+            report={editingReport}
+            isNew={creating}
+            onSave={saveReport}
+            onCancel={() => { setEditingId(null); setCreating(false); }}
+            onDelete={editingReport ? () => deleteReport(editingReport.id) : null}
+          />
+        </>
+      )}
+
+      <TweaksPanel>
+        <TweakSection label="Apariencia" />
+        <TweakRadio
+          label="Estilo visual"
+          value={t.style}
+          options={['calmo', 'etiquetado', 'operativo']}
+          onChange={v => setTweak('style', v)}
+        />
+        <TweakRadio
+          label="Densidad"
+          value={t.density}
+          options={['regular', 'compact']}
+          onChange={v => setTweak('density', v)}
+        />
+        <TweakToggle
+          label="Modo oscuro"
+          value={t.theme === 'dark'}
+          onChange={v => setTweak('theme', v ? 'dark' : 'light')}
+        />
+
+        <TweakSection label="Alertas" />
+        <TweakToggle
+          label="Sonido"
+          value={t.soundOn}
+          onChange={v => setTweak('soundOn', v)}
+        />
+        <TweakSelect
+          label="Tipo de sonido"
+          value={t.soundType}
+          options={SOUND_TYPES}
+          onChange={v => { setTweak('soundType', v); playSound(v, t.soundVolume); }}
+        />
+        <TweakSlider
+          label="Volumen"
+          value={t.soundVolume}
+          min={0} max={100} step={5} unit="%"
+          onChange={v => setTweak('soundVolume', v)}
+        />
+        <TweakButton
+          label="▶ Probar sonido"
+          onClick={() => playSound(t.soundType, t.soundVolume)}
+        />
+        <TweakToggle
+          label="Notificaciones del navegador"
+          value={t.browserNotif}
+          onChange={v => {
+            setTweak('browserNotif', v);
+            if (v) requestNotifPerm();
+          }}
+        />
+        <TweakSlider
+          label="Recordar antes de"
+          value={t.alertWindow}
+          min={1} max={30} step={1} unit=" min"
+          onChange={v => setTweak('alertWindow', v)}
+        />
+        <TweakSlider
+          label="Repetir alerta cada"
+          value={t.alertRepeatMin}
+          min={1} max={30} step={1} unit=" min"
+          onChange={v => setTweak('alertRepeatMin', v)}
+        />
+        <TweakSlider
+          label="Repeticiones del sonido"
+          value={t.alertRepeats}
+          min={1} max={10} step={1} unit="x"
+          onChange={v => setTweak('alertRepeats', v)}
+        />
+
+        <TweakSection label="Demo · Simular hora" />
+        <TweakSlider
+          label={t.simulatedTime < 0 ? 'Hora real' : 'Hora'}
+          value={t.simulatedTime < 0 ? nowMinutes(new Date()) : t.simulatedTime}
+          min={0} max={1439} step={5}
+          format={v => minToHHMM(v)}
+          onChange={v => setTweak('simulatedTime', v)}
+        />
+        <TweakButton
+          label={t.simulatedTime < 0 ? 'Simulando: OFF' : 'Volver a hora real'}
+          onClick={() => setTweak('simulatedTime', -1)}
+        />
+
+        <TweakSection label="Datos" />
+        <TweakButton
+          label="↻ Reiniciar día (desmarcar todo)"
+          onClick={resetDay}
+        />
+        <TweakButton
+          label="Restaurar reportes de ejemplo"
+          onClick={() => {
+            if (confirm('¿Reemplazar tu lista con los reportes de ejemplo?')) {
+              setReports(SEED_REPORTS.map(r => ({...r, done: false, doneAt: null})));
+            }
+          }}
+        />
+        <TweakButton
+          label="Limpiar todo (vacío)"
+          onClick={() => {
+            if (confirm('¿Borrar todos los reportes?')) setReports([]);
+          }}
+        />
+      </TweaksPanel>
+    </div>
+  );
+}
+
+// ─── Header ──────────────────────────────────────────────────────────────
+function Header({ clock, date, isSimulated, onNew, onAllDone, onResetDay, notifPerm, onRequestPerm, onSettings }) {
+  return (
+    <header className="hdr">
+      <div className="hdr-l">
+        <div className="brand">
+          <span className="brand-mark">L</span>
+          <h1>Reportes de Luchito</h1>
+          <small>panel diario</small>
+        </div>
+        <div className="hdr-date">
+          <span>{date}</span>
+          <span className="clock">
+            {clock}
+            {isSimulated && <span className="simulated-pill">SIMULADO</span>}
+          </span>
+        </div>
+      </div>
+      <div className="hdr-r">
+        <button className="btn subtle" onClick={onResetDay} title="Desmarcar todos para empezar de nuevo">↻ Reiniciar día</button>
+        <button className="btn subtle" onClick={onAllDone}>Marcar todo ✓</button>
+        <button className="btn subtle" onClick={onSettings} title="Ajustes de apariencia y alertas">⚙ Ajustes</button>
+        <button className="btn primary" onClick={onNew}>
+          + Nuevo reporte <span className="k">N</span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+// ─── Stats ───────────────────────────────────────────────────────────────
+function Stats({ total, done, pct, overdue, imminent }) {
+  return (
+    <div className="stats">
+      <div className="stat">
+        <div className="stat-lbl">Cumplimiento del día</div>
+        <div className="stat-val">{pct}<span style={{fontSize:'17px',color:'var(--muted)'}}>%</span></div>
+        <div className="stat-sub">{done} de {total} enviados</div>
+        <div className="progress-bar" style={{width: `${pct}%`}}></div>
+      </div>
+      <div className={'stat' + (overdue ? ' danger' : '')}>
+        <div className="stat-lbl">Vencidos</div>
+        <div className="stat-val">{overdue}</div>
+        <div className="stat-sub">{overdue ? 'requieren acción' : 'todo al día'}</div>
+      </div>
+      <div className="stat">
+        <div className="stat-lbl">Próximos</div>
+        <div className="stat-val">{imminent}</div>
+        <div className="stat-sub">en los próximos 5 min</div>
+      </div>
+      <div className={'stat' + (done === total && total ? ' success' : '')}>
+        <div className="stat-lbl">Por enviar</div>
+        <div className="stat-val">{total - done}</div>
+        <div className="stat-sub">{total - done === 0 && total ? '¡todo listo!' : 'restantes hoy'}</div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Column ──────────────────────────────────────────────────────────────
+function Column({ title, count, countTone, children }) {
+  return (
+    <div className="col">
+      <div className="col-hd">
+        <span>{title}</span>
+        <span className={'count' + (countTone === 'danger' ? ' danger' : '')}>{count}</span>
+        <div className="col-hd-spacer"></div>
+      </div>
+      <div className="col-list">{children}</div>
+    </div>
+  );
+}
+
+// ─── Report card ─────────────────────────────────────────────────────────
+function ReportCard({ r, onCheck, onClick, now }) {
+  const tipo = getTipo(r.type);
+  const canal = getCanal(r.channel);
+  const color = getColor(r.color);
+  const cls = ['card', r._status === 'overdue' ? 'overdue' : '', r._status === 'done' ? 'done' : ''].filter(Boolean).join(' ');
+
+  const relStr = r._status === 'done'
+    ? 'enviado'
+    : (r._delta === 0 ? 'ahora' : relTime(r._delta));
+
+  // For "operativo" style, fake progress: how much of a 30-min window has elapsed before the time.
+  const windowMin = 60;
+  let progress = 0;
+  if (r._status === 'done') progress = 100;
+  else if (r._delta < 0) progress = 100;
+  else progress = Math.max(0, Math.min(100, 100 - (r._delta / windowMin) * 100));
+
+  const doneAtFmt = r.doneAt ? new Date(r.doneAt).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', hour12: false }) : null;
+
+  return (
+    <div
+      className={cls}
+      style={{ '--card-color': color.hex }}
+      onClick={onClick}
+    >
+      <div className="card-time">
+        <span className="t">{r.time}</span>
+        <span className="rel">{relStr}</span>
+        {r._status === 'done' && doneAtFmt && <span className="doneAt">a las {doneAtFmt}</span>}
+      </div>
+      <div className="card-body">
+        <div className="card-meta-row">
+          <span className={'tipo-chip ' + r.type}>{tipo?.short}</span>
+          <span className="card-canal">{canal?.icon}</span>
+        </div>
+        <h3 className="card-name">{r.name}</h3>
+        <div className="gerencia-chips">
+          {r.gerencias.map(gid => {
+            const g = getGerencia(gid);
+            if (!g) return null;
+            return (
+              <span key={gid} className="ger-chip" style={{ '--ger-color': g.color }}>
+                {g.name}
+              </span>
+            );
+          })}
+        </div>
+        <div className="time-progress"><div style={{width: progress + '%'}}></div></div>
+      </div>
+      <div className="card-actions">
+        <button className="check" onClick={(e) => { e.stopPropagation(); onCheck(); }} aria-label="Marcar enviado">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12.5l4.2 4.2L19 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Editor drawer ───────────────────────────────────────────────────────
+function ReportEditor({ report, isNew, onSave, onCancel, onDelete }) {
+  const blank = {
+    name: '', type: 'corte', time: '12:00', gerencias: [], channel: 'whatsapp', color: 'blue',
+  };
+  const [draft, setDraft] = useState(() => report ? { ...report } : blank);
+
+  useEffect(() => {
+    setDraft(report ? { ...report } : blank);
+  // eslint-disable-next-line
+  }, [report?.id, isNew]);
+
+  const set = (k, v) => setDraft(d => ({ ...d, [k]: v }));
+  const toggleGer = (gid) => {
+    setDraft(d => ({
+      ...d,
+      gerencias: d.gerencias.includes(gid)
+        ? d.gerencias.filter(x => x !== gid)
+        : [...d.gerencias, gid],
+    }));
+  };
+
+  const canSave = draft.name.trim() && draft.time && draft.gerencias.length > 0;
+
+  return (
+    <aside className="drawer" onClick={e => e.stopPropagation()}>
+      <div className="drawer-hd">
+        <div>
+          <h2>{isNew ? 'Nuevo reporte' : 'Editar reporte'}</h2>
+          <div className="sub">{isNew ? 'configurar y guardar' : draft.name || '—'}</div>
+        </div>
+        <button className="icon-btn" onClick={onCancel} aria-label="Cerrar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+        </button>
+      </div>
+
+      <div className="drawer-body">
+        <div className="field">
+          <div className="field-lbl">Nombre del reporte</div>
+          <input
+            type="text"
+            value={draft.name}
+            onChange={e => set('name', e.target.value)}
+            placeholder="ej. Corte tarde Lima Sur"
+            autoFocus
+          />
+        </div>
+
+        <div className="field">
+          <div className="field-lbl">Tipo</div>
+          <div className="seg">
+            {TIPOS.map(tp => (
+              <button key={tp.id} className={draft.type === tp.id ? 'on' : ''} onClick={() => set('type', tp.id)}>
+                {tp.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field" style={{display:'flex', gap:'24px'}}>
+          <div style={{flex:1}}>
+            <div className="field-lbl">Hora de envío</div>
+            <input
+              type="time"
+              value={draft.time}
+              onChange={e => set('time', e.target.value)}
+              style={{width:'140px'}}
+            />
+          </div>
+          <div style={{flex:1}}>
+            <div className="field-lbl">Canal</div>
+            <div className="seg">
+              {CANALES.map(c => (
+                <button key={c.id} className={draft.channel === c.id ? 'on' : ''} onClick={() => set('channel', c.id)}>
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="field">
+          <div className="field-lbl">Gerencias destino {draft.gerencias.length > 0 && <span style={{opacity:0.7, marginLeft:6, textTransform:'none', letterSpacing:0, fontWeight:400}}>· {draft.gerencias.length} seleccionada{draft.gerencias.length>1?'s':''}</span>}</div>
+          <div className="toggle-grid">
+            {GERENCIAS.map(g => (
+              <button
+                key={g.id}
+                className={'toggle-chip' + (draft.gerencias.includes(g.id) ? ' on' : '')}
+                style={{ '--ger-color': g.color }}
+                onClick={() => toggleGer(g.id)}
+              >
+                {g.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <div className="field-lbl">Color / etiqueta</div>
+          <div className="swatch-row">
+            {COLORS.map(c => (
+              <button
+                key={c.id}
+                className={'swatch' + (draft.color === c.id ? ' on' : '')}
+                style={{ background: c.hex }}
+                title={c.name}
+                onClick={() => set('color', c.id)}
+              />
+            ))}
+          </div>
+        </div>
+
+      </div>
+      <div className="drawer-ft">
+        {onDelete && <button className="btn danger" onClick={onDelete}>Eliminar</button>}
+        <div style={{flex:1}}></div>
+        <button className="btn subtle" onClick={onCancel}>Cancelar</button>
+        <button
+          className="btn primary"
+          disabled={!canSave}
+          style={!canSave ? {opacity:0.5, cursor:'not-allowed'} : {}}
+          onClick={() => canSave && onSave(draft)}
+        >
+          {isNew ? 'Crear reporte' : 'Guardar cambios'}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+
+</script>
+</body>
+</html>
